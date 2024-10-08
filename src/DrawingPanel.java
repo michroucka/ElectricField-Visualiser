@@ -52,12 +52,19 @@ public class DrawingPanel extends JPanel {
         double s_y = 0;
         double r = 1 * C;
         String s = "+1C";
+<<<<<<< HEAD
         FontMetrics fm = g2d.getFontMetrics();
         float font_height = fm.getHeight() - fm.getAscent();
 
         g2d.draw(new Ellipse2D.Double(s_x - (r * scale) / 2, s_y - (r * scale) / 2, r * scale, r * scale));
 
         g2d.drawString(s, (float) s_x - ((float) g2d.getFontMetrics().stringWidth(s) / 2), (float) s_y + font_height);
+=======
+
+        g2d.draw(new Ellipse2D.Double(s_x - (r * scale) / 2, s_y - (r * scale) / 2, r * scale, r * scale));
+
+        g2d.drawString(s, (float) s_x - ((float) g2d.getFontMetrics().stringWidth(s) / 2), (float) s_y);
+>>>>>>> origin/main
 
     }
 
