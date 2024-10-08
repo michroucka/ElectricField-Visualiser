@@ -6,6 +6,7 @@ public class DrawingPanel extends JPanel {
 
     double world_width, world_height, scale;
     int scenario;
+    final double C = 200;
 
     public DrawingPanel(int scenario) {
         this.setPreferredSize(new Dimension(800, 600));
@@ -20,7 +21,11 @@ public class DrawingPanel extends JPanel {
         super.paint(g);
 
         Graphics2D g2d = (Graphics2D) g;
+        g2d.translate(this.getWidth() / 2, this.getHeight() / 2);
         g2d.setColor(Color.BLACK);
+        g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+        g2d.setFont(new Font("Arial", Font.PLAIN, 20));
 
         double scale_x = this.getWidth() / world_width;
         double scale_y = this.getHeight() / world_height;
@@ -31,42 +36,38 @@ public class DrawingPanel extends JPanel {
                 scene0(g2d);
                 break;
             case 1:
-                scene1(g2d, scale);
+                scene1(g2d);
                 break;
             case 2:
-                scene2(g2d, scale);
+                scene2(g2d);
                 break;
             case 3:
-                scene3(g2d, scale);
+                scene3(g2d);
                 break;
         }
     }
 
-    private double getCoordsX(double x) {
-        return (double) this.getWidth() / 2 + x;
-    }
-
-    private double getCoordsY(double y) {
-        return (double) this.getHeight() / 2 + y;
-    }
-
     private void scene0(Graphics2D g2d) {
-        double s_x = getCoordsX(0);
-        double s_y = getCoordsY(0);
-        double r = 100;
+        double s_x = 0;
+        double s_y = 0;
+        double r = 1 * C;
+        String s = "+1C";
 
         g2d.draw(new Ellipse2D.Double(s_x - (r * scale) / 2, s_y - (r * scale) / 2, r * scale, r * scale));
-    }
 
-    private void scene1(Graphics2D g2d, double scale) {
-
-    }
-
-    private void scene2(Graphics2D g2d, double scale) {
+        g2d.drawString(s, (float) s_x - ((float) g2d.getFontMetrics().stringWidth(s) / 2), (float) s_y);
 
     }
 
-    private void scene3(Graphics2D g2d, double scale) {
+    private void scene1(Graphics2D g2d) {
+
+    }
+
+    private void scene2(Graphics2D g2d) {
+
+    }
+
+    private void scene3(Graphics2D g2d) {
 
     }
 }
