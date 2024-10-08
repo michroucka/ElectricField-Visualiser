@@ -25,8 +25,6 @@ public class DrawingPanel extends JPanel {
         g2d.setColor(Color.BLACK);
         g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
-        g2d.setFont(new Font("Arial", Font.PLAIN, 20));
-
         double scale_x = this.getWidth() / world_width;
         double scale_y = this.getHeight() / world_height;
         scale = Math.min(scale_x, scale_y);
@@ -52,19 +50,14 @@ public class DrawingPanel extends JPanel {
         double s_y = 0;
         double r = 1 * C;
         String s = "+1C";
-<<<<<<< HEAD
         FontMetrics fm = g2d.getFontMetrics();
         float font_height = fm.getHeight() - fm.getAscent();
+
+        g2d.setFont(new Font("Arial", Font.PLAIN, (int) Math.round(20 * scale)));
 
         g2d.draw(new Ellipse2D.Double(s_x - (r * scale) / 2, s_y - (r * scale) / 2, r * scale, r * scale));
 
         g2d.drawString(s, (float) s_x - ((float) g2d.getFontMetrics().stringWidth(s) / 2), (float) s_y + font_height);
-=======
-
-        g2d.draw(new Ellipse2D.Double(s_x - (r * scale) / 2, s_y - (r * scale) / 2, r * scale, r * scale));
-
-        g2d.drawString(s, (float) s_x - ((float) g2d.getFontMetrics().stringWidth(s) / 2), (float) s_y);
->>>>>>> origin/main
 
     }
 
