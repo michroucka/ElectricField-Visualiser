@@ -16,13 +16,13 @@ public class Main {
             okno.add(panel); //if not -> select defaut scenario 0
         }
         // if it is -> sanity check
-        else if (isInteger(args[0])){
+        else if (isInteger(args[0]) && 0 <= Integer.parseInt(args[0]) && Integer.parseInt(args[0]) <= 3){
             panel = new DrawingPanel(Integer.parseInt(args[0]));
             okno.add(panel); //prida komponentu
         }
         else {
-            // if argument not INT -> crash
-            throw new IllegalArgumentException("Incorrect argument! Argument of type INT expected!");
+            // if argument not INT or greater than 3 (invalid scenario) -> crash
+            throw new IllegalArgumentException("Incorrect argument! Argument of type INT in range <0, 3> expected!");
         }
         okno.pack(); //udela resize okna dle komponent
 
