@@ -109,7 +109,7 @@ public class DrawingPanel extends JPanel {
         Stroke stroke = g2d.getStroke();
         Color color = g2d.getColor();
 
-        g2d.setColor(Color.BLACK);
+
         g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         // draw all point charges
@@ -127,9 +127,18 @@ public class DrawingPanel extends JPanel {
             fm = g2d.getFontMetrics();
             font_height = (float) ((fm.getHeight() - fm.getAscent()) * 1.5);
 
+            g2d.setPaint(new RadialGradientPaint(
+                    (float) (charge.getX() * Z * scale + size / 4), (float) (charge.getY() * Z * scale + size / 4),
+                    (float) size * 1.7f,
+                    new float[] {0f, 0.5f, 0.6f, 1f},
+                    new Color[] {new Color(148, 171, 255),
+                            new Color(0, 100, 255),
+                            new Color(0, 100, 255),
+                            new Color(0, 19, 89)}
+                    ));
 
             // draws the charge outline
-            g2d.draw(new Ellipse2D.Double( charge.getX() * Z * scale - size, charge.getY() * Z * scale - size, 2 * size, 2* size));
+            g2d.fill(new Ellipse2D.Double( charge.getX() * Z * scale - size, charge.getY() * Z * scale - size, 2 * size, 2* size));
 
             // draws the text to the center of the charge
             g2d.drawString(s, (float) (charge.getX() * Z * scale) - ((float) fm.stringWidth(s) / 2), (float) (charge.getY() * Z * scale) + font_height);
