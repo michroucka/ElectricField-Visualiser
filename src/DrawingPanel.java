@@ -1,6 +1,5 @@
 import javax.swing.JPanel;
 import java.awt.*;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -9,9 +8,8 @@ public class DrawingPanel extends JPanel {
 
     double world_width, world_height, scale;
     int scenario;
-
-    final double C = 30; // size of point charge drawings (1 Coulomb)
-    final double Z = 120; // 120 px = 1 on x/y axis
+    double unit; // amount of pixels representing 1 on x/y-axis
+    double C; // size of point charge drawings (1 Coulomb)
     final double epsilon = 8.854 * Math.pow(10, -12); // constant for intensity calculation
     private final long startTime = System.currentTimeMillis();
 
@@ -29,6 +27,10 @@ public class DrawingPanel extends JPanel {
         world_width = 800;
         world_height = 600;
         this.scenario = scenario;
+
+        if (scenario == 3) unit = 100;
+        else unit = 200;
+        C = unit / 4;
     }
 
     @Override
@@ -42,6 +44,7 @@ public class DrawingPanel extends JPanel {
         g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
         g2d.translate(this.getWidth() / 2, this.getHeight() / 2); // moves coordinates (0,0) to center of window
+        g2d.scale(1, -1); // mirrors the world by the x-axis so coordinates match standard x,y axes directions
 
         g2d.setColor(Color.BLACK);
         g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -61,7 +64,7 @@ public class DrawingPanel extends JPanel {
     private void drawGrid(Graphics2D g2d) {
         double width = this.getWidth(); // width of panel
         double height = this.getHeight(); // height of panel
-        final double q = Z / 4 * scale; // size of side of one square
+        final double q = unit / 4 * scale; // size of side of one square
 
         Color color = g2d.getColor();
         Stroke stroke = g2d.getStroke();
@@ -99,10 +102,11 @@ public class DrawingPanel extends JPanel {
     }
 
     private void drawPointCharge(PointCharge[] charges, Graphics2D g2d) {
-        String s;
         double size;
-        float font_height;
+        String s;
         FontMetrics fm;
+        float fontHeight, fontWidth;
+
 
         // storing old settings for reset at end of method
         Font font = g2d.getFont();
@@ -112,75 +116,110 @@ public class DrawingPanel extends JPanel {
 
         g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
+
         // draw all point charges
         for (PointCharge charge : charges) {
-            size = charge.getSize();
+            size = Math.abs(charge.getSize() * C * scale); // scale up the size for drawing purposes and get absolute value
 
-            if (size >= 0) s = "+" + (int) size + "C"; // charge size is positive
-            else s = (int) size + "C"; // charge size is negative
+            if (charge.getSize() >= 0) { // charge size is positive
+                s = "+";
+                // set paint to red (for positive charges)
+                g2d.setPaint(new RadialGradientPaint(
+                        (float) (charge.getX() * unit * scale + size / 4), (float) (charge.getY() * unit * scale + size / 4),
+                        (float) size * 1.8f,
+                        new float[] {0f, 0.5f, 0.6f, 1f},
+                        new Color[] {
+                                new Color(255, 123, 100),
+                                new Color(255, 47, 0),
+                                new Color(200, 17, 0),
+                                new Color(90, 20, 0)}
+                ));
+            }
+            else { // charge size is negative
+                s = "-";
+                // set paint to blue (for negative charges)
+                g2d.setPaint(new RadialGradientPaint(
+                        (float) (charge.getX() * unit * scale + size / 4), (float) (charge.getY() * unit * scale + size / 4),
+                        (float) size * 1.8f,
+                        new float[] {0f, 0.5f, 0.6f, 1f},
+                        new Color[] {
+                                new Color(100, 150, 255),
+                                new Color(0, 100, 255),
+                                new Color(0, 80, 200),
+                                new Color(0, 20, 90)}
+                ));
+            }
 
-            size = Math.abs(size * C * scale); // scale up the size for drawing purposes
+            // draws the charge
+            g2d.fill(new Ellipse2D.Double( charge.getX() * unit * scale - size, charge.getY() * unit * scale - size, 2 * size, 2* size));
 
             g2d.setFont(new Font("Arial", Font.PLAIN, (int) Math.round(size / 3)));
 
-            //calculate font height for centering text
             fm = g2d.getFontMetrics();
-            font_height = (float) ((fm.getHeight() - fm.getAscent()) * 1.5);
+            fontWidth = fm.stringWidth(s);
+            fontHeight = 2.5f * (fm.getHeight() - fm.getAscent());
+            g2d.setColor(Color.black);
 
-            g2d.setPaint(new RadialGradientPaint(
-                    (float) (charge.getX() * Z * scale + size / 4), (float) (charge.getY() * Z * scale + size / 4),
-                    (float) size * 1.7f,
-                    new float[] {0f, 0.5f, 0.6f, 1f},
-                    new Color[] {new Color(148, 171, 255),
-                            new Color(0, 100, 255),
-                            new Color(0, 100, 255),
-                            new Color(0, 19, 89)}
-                    ));
-
-            // draws the charge outline
-            g2d.fill(new Ellipse2D.Double( charge.getX() * Z * scale - size, charge.getY() * Z * scale - size, 2 * size, 2* size));
-
-            // draws the text to the center of the charge
-            g2d.drawString(s, (float) (charge.getX() * Z * scale) - ((float) fm.stringWidth(s) / 2), (float) (charge.getY() * Z * scale) + font_height);
-
-            // restore old settings
-            g2d.setFont(font);
-            g2d.setColor(color);
-            g2d.setStroke(stroke);
+            // draw the charge sign in the middle of charge
+            g2d.drawString(s, (float) (charge.getX() * unit * scale - fontWidth / 2), (float) (charge.getY() * unit * scale + fontHeight / 2));
         }
+        // restore old settings
+        g2d.setFont(font);
+        g2d.setColor(color);
+        g2d.setStroke(stroke);
     }
 
     private void drawProbe(Graphics2D g2d) {
         long curTime = System.currentTimeMillis();
-        double probeSize = 10 * scale;
+        double probeSize = unit / 15 * scale;
         final double radius = 1; // radius of the circle path the probe follows
         final double px = 0; // x coordinate of center of circle path the probe follows
         final double py = 0; // y coordinate of center of circle path the probe follows
         final double angularVelocity = Math.PI / 6; // velocity the probe moves around the circle path
 
-        double angle = (curTime - startTime) * angularVelocity / 1000; // for changing position of node based on timer and angular velocity of probe
+        double angle = - (curTime - startTime) * angularVelocity / 1000; // for changing position of node based on timer and angular velocity of probe
 
         // storing old settings for reset at end of method
         Stroke stroke = g2d.getStroke();
         Color color = g2d.getColor();
-
-        g2d.setColor(Color.RED);
-        g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        Font font = g2d.getFont();
 
         // Calculate the current position of the probe
-        double probeX = (px + radius) * Math.cos(angle);
-        double probeY = (py + radius) * Math.sin(angle);
+        double probeX = px + radius * Math.cos(angle);
+        double probeY = py + radius * Math.sin(angle);
 
-        // calculate intensity vector in current location of probe and downscale it for drawing
-        Vector v = downscale(calcIntensity(new Vector(probeX, probeY), scenes[scenario]));
+        // calculate intensity vector in current location of probe and normalise it for drawing
+        Vector v = calcIntensity(new Vector(probeX, probeY), scenes[scenario]);
+        Vector nv = normalise(v);
 
         // adjust probe coordinates for drawing
-        probeX *= Z * scale;
-        probeY *= Z * scale;
+        probeX = probeX * unit * scale - probeSize / 2;
+        probeY = probeY * unit * scale - probeSize / 2;
 
         // calculate the vectors end coordinates (tip of the vector)
-        double tipPosX = probeX + probeSize / 2 + v.getX() * scale;
-        double tipPosY = probeY + probeSize / 2 + v.getY() * scale;
+        double tipPosX = probeX + nv.getX() * unit;
+        double tipPosY = probeY + nv.getY() * unit;
+
+        // Get the screen boundaries
+        double halfWidth = (double) this.getWidth() / 2;
+        double halfHeight = (double) this.getHeight() / 2;
+
+        // Clamp the vector's tip position to stay within the screen
+        tipPosX = Math.max(-halfWidth, Math.min(tipPosX, halfWidth));
+        tipPosY = Math.max(-halfHeight, Math.min(tipPosY, halfHeight));
+
+        g2d.setPaint(new RadialGradientPaint(
+                (float) (probeX + probeSize * 0.75), (float) (probeY + probeSize * 0.75),
+                (float) probeSize,
+                new float[] {0f, 0.5f, 0.6f, 1f},
+                new Color[] {
+                        new Color(91, 91, 91),
+                        new Color(35, 35, 35),
+                        new Color(30, 30, 30),
+                        new Color(9, 9, 9)}
+        ));
+
+        g2d.setStroke(new BasicStroke(Math.round(2 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         //draw the probe as a filled circle
         g2d.fill(new Ellipse2D.Double(probeX, probeY, probeSize, probeSize)); // draws the probe
@@ -195,23 +234,43 @@ public class DrawingPanel extends JPanel {
         // draw arrow head of vector
         drawArrowHead(probeX, probeY, tipPosX, tipPosY, g2d);
 
+        // write the true size as text next to probe
+        g2d.setFont(new Font("Arial", Font.BOLD, (int) Math.round(scale * 14)));
+        g2d.setColor(Color.black);
+
+        // calculate the size of the intensity vector
+        double trueSize = Math.sqrt(Math.pow(v.getX(), 2) + Math.pow(v.getY(), 2)) / Math.pow(10, 9);
+        String text = String.format("%.1f", trueSize) + " GC"; //save the number into string for drawing rounded to 1 decimal point
+
+        // get font metrics for text centering
+        FontMetrics fm = g2d.getFontMetrics();
+        float fontWidth =(float) (fm.stringWidth(text) / 2);
+
+        // temporarily reverse the y-axis so the string is not upside down
+        g2d.scale(1, -1);
+        if (probeY > tipPosY) g2d.drawString(text, (float) (probeX - fontWidth), (float) -(probeY + 10 * scale)); // if the vector is pointing upwards, draw the text below probe
+        else g2d.drawString(text, (float) (probeX - fontWidth), (float) -(probeY - 20 * scale)); // otherwise draw it above probe
+        g2d.scale(1, -1); // revert back
+
+
         // restore old settings
         g2d.setColor(color);
         g2d.setStroke(stroke);
+        g2d.setFont(font);
     }
 
     private void drawArrowHead(double x1, double y1, double x2, double y2, Graphics2D g2d) {
-        double arrowLength = 10 * scale; // length of each side of the arrowhead
+        double arrowLength = unit / 15 * scale; // length of each side of the arrowhead
 
         // calculate the angle of the line (vector direction)
         double angle = Math.atan2(y2 - y1, x2 - x1);
 
         // calculate the two points forming the base of the arrowhead (a triangle)
-        double x3 = x2 - arrowLength * Math.cos(angle - Math.PI / 6);
-        double y3 = y2 - arrowLength * Math.sin(angle - Math.PI / 6);
+        double x3 = x2 - arrowLength * Math.cos(angle - Math.PI / 8);
+        double y3 = y2 - arrowLength * Math.sin(angle - Math.PI / 8);
 
-        double x4 = x2 - arrowLength * Math.cos(angle + Math.PI / 6);
-        double y4 = y2 - arrowLength * Math.sin(angle + Math.PI / 6);
+        double x4 = x2 - arrowLength * Math.cos(angle + Math.PI / 8);
+        double y4 = y2 - arrowLength * Math.sin(angle + Math.PI / 8);
 
         // create a path for the arrowhead triangle
         Path2D.Double arrowHead = new Path2D.Double();
@@ -221,6 +280,7 @@ public class DrawingPanel extends JPanel {
         arrowHead.closePath();    // close the path to form the triangle
 
         // draw the arrowhead
+        g2d.draw(arrowHead);  // draw the outline of arrowhead
         g2d.fill(arrowHead);      // fill the triangle to draw the arrowhead
     }
 

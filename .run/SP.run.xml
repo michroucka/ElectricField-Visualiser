@@ -2,7 +2,6 @@
   <configuration default="false" name="SP" type="Application" factoryName="Application">
     <option name="MAIN_CLASS_NAME" value="Main" />
     <module name="SP" />
-    <option name="PROGRAM_PARAMETERS" value="3" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>
