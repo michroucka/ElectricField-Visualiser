@@ -70,7 +70,7 @@ public class DrawingPanel extends JPanel {
         Stroke stroke = g2d.getStroke();
 
         g2d.setColor(Color.lightGray);
-        g2d.setStroke(new BasicStroke(1, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER));
+        g2d.setStroke(new BasicStroke(1));
 
         // draw the main axes x, y
         g2d.draw(new Line2D.Double(- width / 2, 0, width / 2, 0));
@@ -95,6 +95,11 @@ public class DrawingPanel extends JPanel {
         for (double i = -q; i > - width / 2; i -= q) {
             g2d.draw(new Line2D.Double(i, - height / 2, i, height / 2));
         }
+
+        // highlight the center ((0, 0) coords)
+        g2d.setColor(Color.black);
+        g2d.draw(new Line2D.Double(- q / 4, 0, q / 4, 0));
+        g2d.draw(new Line2D.Double(0, -q / 4, 0, q / 4));
 
         // restore values
         g2d.setColor(color);
@@ -129,10 +134,10 @@ public class DrawingPanel extends JPanel {
                         (float) size * 1.8f,
                         new float[] {0f, 0.5f, 0.6f, 1f},
                         new Color[] {
-                                new Color(255, 123, 100),
-                                new Color(255, 47, 0),
-                                new Color(200, 17, 0),
-                                new Color(90, 20, 0)}
+                                new Color(250, 152, 135),
+                                new Color(255, 38, 0),
+                                new Color(229, 17, 0),
+                                new Color(84, 16, 0)}
                 ));
             }
             else { // charge size is negative
@@ -143,10 +148,10 @@ public class DrawingPanel extends JPanel {
                         (float) size * 1.8f,
                         new float[] {0f, 0.5f, 0.6f, 1f},
                         new Color[] {
-                                new Color(100, 150, 255),
+                                new Color(156, 188, 253),
                                 new Color(0, 100, 255),
                                 new Color(0, 80, 200),
-                                new Color(0, 20, 90)}
+                                new Color(0, 16, 68)}
                 ));
             }
 
@@ -289,6 +294,7 @@ public class DrawingPanel extends JPanel {
         double resY = 0;
         double norm;
 
+        // calculates the intensity vector from coulomb's law with multiple charges
         for (PointCharge charge : ch) {
             norm = Math.sqrt(Math.pow(v.getX() - charge.getX(), 2) + Math.pow(v.getY() - charge.getY(), 2));
             resX += charge.getSize() * ((v.getX() - charge.getX()) / Math.pow(norm, 3));
@@ -301,10 +307,7 @@ public class DrawingPanel extends JPanel {
         return new Vector(resX, resY);
     }
 
-    private Vector downscale(Vector v) {
-        return new Vector(v.getX() / Math.pow(10, 9), v.getY() / Math.pow(10, 9));
-    }
-
+    // normalises the vector
     private Vector normalise(Vector v) {
         double magnitude = Math.sqrt(Math.pow(v.getX(), 2) + Math.pow(v.getY(), 2)) * 2;
         if (magnitude == 0) return new Vector(0, 0);

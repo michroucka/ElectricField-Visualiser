@@ -30,6 +30,7 @@ public class Main {
         okno.setLocationRelativeTo(null); //vycentrovat na obrazovce
         okno.setVisible(true);
 
+        // timer for repainting the window
         Timer tm = new Timer();
         tm.schedule(new TimerTask() {
 
@@ -37,9 +38,10 @@ public class Main {
             public void run() {
                 panel.repaint();
             }
-        }, 0, 1000 / 60);
+        }, 0, 1000 / 60); // window is repainted 60 times per second
     }
 
+    // checks if argument is integer
     public static boolean isInteger(String s) {
         try {
             Integer.parseInt(s);
