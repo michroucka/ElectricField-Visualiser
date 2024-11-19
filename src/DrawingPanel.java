@@ -60,7 +60,7 @@ public class DrawingPanel extends JPanel {
         drawProbe(g2d); // draws the probe
     }
 
-    // draws the grid background (each intersection of lines represents 1/4 length unit on each axis)
+    // draws the grid background (each intersection of lines represents 1/2 length unit on each axis)
     private void drawGrid(Graphics2D g2d) {
         double width = this.getWidth(); // width of panel
         double height = this.getHeight(); // height of panel
@@ -96,12 +96,74 @@ public class DrawingPanel extends JPanel {
             g2d.draw(new Line2D.Double(i, - height / 2, i, height / 2));
         }
 
+        // make the distance non-scaled
+        double q2 = q / unit;
+
+        // draw the intensity vector in the center
+        drawStaticVector(0, 0, g2d);
+
+        // draw intensity vectors in upper right + both axes
+        for (double i = 0; i < width / 2; i += q2) {
+            for (double j = 0; j < height / 2; j += q2) {
+                drawStaticVector(i, j, g2d);
+            }
+        }
+
+        // bottom right vectors + bottom half of y-axis
+        for (double i = 0; i < width / 2; i += q2) {
+            for (double j = -q2; j > - height / 2; j -= q2) {
+                drawStaticVector(i, j, g2d);
+            }
+        }
+
+        // top left vectors + left half of x-axis
+        for (double i = -q2; i > - width / 2; i -= q2) {
+            for (double j = 0; j < height / 2; j += q2) {
+                drawStaticVector(i, j, g2d);
+            }
+        }
+
+        // bottom left vectors
+        for (double i = -q2; i > - width / 2; i -= q2) {
+            for (double j = -q2; j > - height / 2; j -= q2) {
+                drawStaticVector(i, j, g2d);
+            }
+        }
+
         // highlight the center ((0, 0) coords)
         g2d.setColor(Color.black);
         g2d.draw(new Line2D.Double(- q / 4, 0, q / 4, 0));
         g2d.draw(new Line2D.Double(0, -q / 4, 0, q / 4));
 
         // restore values
+        g2d.setColor(color);
+        g2d.setStroke(stroke);
+    }
+
+    private void drawStaticVector(double x1, double y1, Graphics2D g2d) {
+        Color color = g2d.getColor();
+        Stroke stroke = g2d.getStroke();
+
+        // calculate intensity vector in current location of probe and normalise it for drawing
+        Vector v = calcIntensity(new Vector(x1, y1), scenes[scenario]);
+        Vector nv = normalise(v);
+
+        x1 *= unit;
+        y1 *= unit;
+
+        // calculate the vectors end coordinates (tip of the vector)
+        double x2 = x1 + nv.getX() * unit * 0.6;
+        double y2 = y1 + nv.getY() * unit * 0.6;
+
+        g2d.setColor(new Color(128, 128, 128));
+        g2d.setStroke(new BasicStroke(Math.round(2 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+        // draw the intensity direction as a vector
+        g2d.draw(new Line2D.Double(x1, y1, x2 , y2));
+
+        // draw arrow head of vector
+        drawArrowHead(x1, y1, x2, y2, g2d);
+
         g2d.setColor(color);
         g2d.setStroke(stroke);
     }

@@ -38,7 +38,7 @@ public class Main {
             public void run() {
                 panel.repaint();
             }
-        }, 0, 1000 / 60); // window is repainted 60 times per second
+        }, 0, 1000 / 30); // window is repainted 60 times per second
     }
 
     // checks if argument is integer
