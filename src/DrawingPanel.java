@@ -76,9 +76,6 @@ public class DrawingPanel extends JPanel {
             g2d.scale(2, 2);
         }
 
-//        drawGrid(g2d);
-//        drawPointCharge(scenes[scenario], g2d);
-
         // Always redraw the moving probe, regardless of whether the background needs updating
         drawProbe(g2d);
     }
