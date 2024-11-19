@@ -3,6 +3,7 @@ import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.image.BufferedImage;
 
 public class DrawingPanel extends JPanel {
 
@@ -21,6 +22,8 @@ public class DrawingPanel extends JPanel {
                     new PointCharge(1, 1, -3), new PointCharge(-1, 1, -4)}
     };
 
+    private boolean repaintBackground = true;
+    private BufferedImage background;
 
     public DrawingPanel(int scenario) {
         this.setPreferredSize(new Dimension(800, 600));
@@ -34,12 +37,11 @@ public class DrawingPanel extends JPanel {
     }
 
     @Override
-    public void paint(Graphics g) {
-        super.paint(g);
+    public void paintComponent(Graphics g) {
+        super.paintComponent(g);
 
         Graphics2D g2d = (Graphics2D) g;
 
-        // enable antialiasing for both shapes and text
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
@@ -53,18 +55,39 @@ public class DrawingPanel extends JPanel {
         double scale_y = this.getHeight() / world_height;
         scale = Math.min(scale_x, scale_y);
 
-        drawGrid(g2d); // draws the background grid
+        if (repaintBackground) {
+            background = new BufferedImage(this.getWidth() * 2, this.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D bgG = background.createGraphics();
 
-        drawPointCharge(scenes[scenario], g2d); // draws the point charges based on the selected scenario
+            bgG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            bgG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            bgG.translate(this.getWidth(), this.getHeight()); // move coordinates to center
+            bgG.scale(2, 2);
 
-        drawProbe(g2d); // draws the probe
+            drawGrid(bgG); // draws the background grid
+            drawPointCharge(scenes[scenario], bgG); // draws the point charges based on the selected scenario
+
+            bgG.dispose();
+            repaintBackground = false;
+        }
+        if (background != null) {
+            g2d.scale(0.5, 0.5);
+            g2d.drawImage(background, - getWidth(), - getHeight(), this); // Draw the pre-rendered background
+            g2d.scale(2, 2);
+        }
+
+//        drawGrid(g2d);
+//        drawPointCharge(scenes[scenario], g2d);
+
+        // Always redraw the moving probe, regardless of whether the background needs updating
+        drawProbe(g2d);
     }
 
     // draws the grid background (each intersection of lines represents 1/2 length unit on each axis)
     private void drawGrid(Graphics2D g2d) {
         double width = this.getWidth(); // width of panel
         double height = this.getHeight(); // height of panel
-        final double q = unit / 4 * scale; // size of side of one square
+        final double q = unit / 2 * scale; // size of side of one square
 
         Color color = g2d.getColor();
         Stroke stroke = g2d.getStroke();
@@ -96,8 +119,13 @@ public class DrawingPanel extends JPanel {
             g2d.draw(new Line2D.Double(i, - height / 2, i, height / 2));
         }
 
+        // highlight the center ((0, 0) coords)
+        g2d.setColor(Color.black);
+        g2d.draw(new Line2D.Double(- q / 4, 0, q / 4, 0));
+        g2d.draw(new Line2D.Double(0, -q / 4, 0, q / 4));
+
         // make the distance non-scaled
-        double q2 = q / unit;
+        double q2 = q / (unit * scale) ;
 
         // draw the intensity vector in the center
         drawStaticVector(0, 0, g2d);
@@ -130,11 +158,6 @@ public class DrawingPanel extends JPanel {
             }
         }
 
-        // highlight the center ((0, 0) coords)
-        g2d.setColor(Color.black);
-        g2d.draw(new Line2D.Double(- q / 4, 0, q / 4, 0));
-        g2d.draw(new Line2D.Double(0, -q / 4, 0, q / 4));
-
         // restore values
         g2d.setColor(color);
         g2d.setStroke(stroke);
@@ -148,15 +171,16 @@ public class DrawingPanel extends JPanel {
         Vector v = calcIntensity(new Vector(x1, y1), scenes[scenario]);
         Vector nv = normalise(v);
 
-        x1 *= unit;
-        y1 *= unit;
+        x1 *= unit * scale;
+        y1 *= unit * scale;
+
 
         // calculate the vectors end coordinates (tip of the vector)
         double x2 = x1 + nv.getX() * unit * 0.6;
         double y2 = y1 + nv.getY() * unit * 0.6;
 
         g2d.setColor(new Color(128, 128, 128));
-        g2d.setStroke(new BasicStroke(Math.round(2 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2d.setStroke(new BasicStroke(Math.round(1.5 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         // draw the intensity direction as a vector
         g2d.draw(new Line2D.Double(x1, y1, x2 , y2));
@@ -374,5 +398,9 @@ public class DrawingPanel extends JPanel {
         double magnitude = Math.sqrt(Math.pow(v.getX(), 2) + Math.pow(v.getY(), 2)) * 2;
         if (magnitude == 0) return new Vector(0, 0);
         return new Vector(v.getX() / magnitude * scale, v.getY() / magnitude * scale);
+    }
+
+    public void setRepaintBackground(boolean repaintBackground) {
+        this.repaintBackground = repaintBackground;
     }
 }

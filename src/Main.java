@@ -38,7 +38,16 @@ public class Main {
             public void run() {
                 panel.repaint();
             }
-        }, 0, 1000 / 30); // window is repainted 60 times per second
+        }, 0, 1000 / 60); // window is repainted 60 times per second
+
+        // Listen for window resize to trigger background repaint
+        okno.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                panel.setRepaintBackground(true); // Trigger background repaint on window resize
+                panel.repaint(); // Repaint the entire panel (including background)
+            }
+        });
     }
 
     // checks if argument is integer
