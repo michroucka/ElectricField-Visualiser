@@ -1,5 +1,6 @@
 import javax.swing.JPanel;
 import java.awt.*;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -82,9 +83,10 @@ public class DrawingPanel extends JPanel {
 
     // draws the grid background (each intersection of lines represents 1/2 length unit on each axis)
     private void drawGrid(Graphics2D g2d) {
-        double width = this.getWidth(); // width of panel
-        double height = this.getHeight(); // height of panel
-        final double q = unit / 2 * scale; // size of side of one square
+        double width = this.getWidth() * 1.2; // panel size * 1.2 so that vectors are drawn outside of visible window
+        double height = this.getHeight() * 1.2;
+        final double gX = unit / 2 * scale;
+        final double gY = unit / 2 * scale;
 
         Color color = g2d.getColor();
         Stroke stroke = g2d.getStroke();
@@ -96,61 +98,58 @@ public class DrawingPanel extends JPanel {
         g2d.draw(new Line2D.Double(- width / 2, 0, width / 2, 0));
         g2d.draw(new Line2D.Double(0, - height / 2, 0, height / 2));
 
-        // draw other horizontal lines in positive direction (down)
-        for (double i = q; i < height / 2; i += q) {
+        // draw other horizontal lines in positive direction (up)
+        for (double i = gY; i < height / 2; i += gY) {
             g2d.draw(new Line2D.Double(- width / 2, i, width / 2, i));
         }
 
-        // draw other horizontal lines in negative direction (up)
-        for (double i = -q; i > - height / 2; i -= q) {
+        // draw other horizontal lines in negative direction (down)
+        for (double i = -gY; i > - height / 2; i -= gY) {
             g2d.draw(new Line2D.Double(- width / 2, i, width / 2, i));
         }
 
         // draw other vertical lines in positive direction (right)
-        for (double i = q; i < width / 2; i += q) {
+        for (double i = gX; i < width / 2; i += gX) {
             g2d.draw(new Line2D.Double(i, - height / 2, i, height / 2));
         }
 
         // draw other vertical lines in positive direction (left)
-        for (double i = -q; i > - width / 2; i -= q) {
+        for (double i = -gX; i > - width / 2; i -= gX) {
             g2d.draw(new Line2D.Double(i, - height / 2, i, height / 2));
         }
 
         // highlight the center ((0, 0) coords)
         g2d.setColor(Color.black);
-        g2d.draw(new Line2D.Double(- q / 4, 0, q / 4, 0));
-        g2d.draw(new Line2D.Double(0, -q / 4, 0, q / 4));
-
-        // make the distance non-scaled
-        double q2 = q / (unit * scale) ;
+        g2d.draw(new Line2D.Double(- gX / 4, 0, gX / 4, 0));
+        g2d.draw(new Line2D.Double(0, -gY / 4, 0, gY / 4));
 
         // draw the intensity vector in the center
         drawStaticVector(0, 0, g2d);
 
         // draw intensity vectors in upper right + both axes
-        for (double i = 0; i < width / 2; i += q2) {
-            for (double j = 0; j < height / 2; j += q2) {
+        for (double i = 0; i < width / 2; i += gX) {
+            for (double j = 0; j < height / 2; j += gY) {
                 drawStaticVector(i, j, g2d);
             }
         }
 
         // bottom right vectors + bottom half of y-axis
-        for (double i = 0; i < width / 2; i += q2) {
-            for (double j = -q2; j > - height / 2; j -= q2) {
+        for (double i = 0; i < width / 2; i += gX) {
+            for (double j = -gY; j > - height / 2; j -= gY) {
                 drawStaticVector(i, j, g2d);
             }
         }
 
         // top left vectors + left half of x-axis
-        for (double i = -q2; i > - width / 2; i -= q2) {
-            for (double j = 0; j < height / 2; j += q2) {
+        for (double i = -gX; i > - width / 2; i -= gX) {
+            for (double j = 0; j < height / 2; j += gY) {
                 drawStaticVector(i, j, g2d);
             }
         }
 
         // bottom left vectors
-        for (double i = -q2; i > - width / 2; i -= q2) {
-            for (double j = -q2; j > - height / 2; j -= q2) {
+        for (double i = -gX; i > - width / 2; i -= gX) {
+            for (double j = -gY; j > - height / 2; j -= gY) {
                 drawStaticVector(i, j, g2d);
             }
         }
@@ -165,18 +164,15 @@ public class DrawingPanel extends JPanel {
         Stroke stroke = g2d.getStroke();
 
         // calculate intensity vector in current location of probe and normalise it for drawing
-        Vector v = calcIntensity(new Vector(x1, y1), scenes[scenario]);
+        Vector v = calcIntensity(new Vector(x1 / (unit * scale), y1 / (unit * scale)), scenes[scenario]);
         Vector nv = normalise(v);
-
-        x1 *= unit * scale;
-        y1 *= unit * scale;
 
 
         // calculate the vectors end coordinates (tip of the vector)
         double x2 = x1 + nv.getX() * unit * 0.6;
         double y2 = y1 + nv.getY() * unit * 0.6;
 
-        g2d.setColor(new Color(128, 128, 128));
+        g2d.setColor(new Color(150, 150, 150));
         g2d.setStroke(new BasicStroke(Math.round(1.5 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         // draw the intensity direction as a vector
@@ -191,7 +187,7 @@ public class DrawingPanel extends JPanel {
 
     private void drawPointCharge(PointCharge[] charges, Graphics2D g2d) {
         double size;
-        String s;
+        char s;
         FontMetrics fm;
         float fontHeight, fontWidth;
 
@@ -210,27 +206,26 @@ public class DrawingPanel extends JPanel {
             size = Math.abs(charge.getSize() * C * scale); // scale up the size for drawing purposes and get absolute value
 
             if (charge.getSize() >= 0) { // charge size is positive
-                s = "+";
+                s = '+';
                 // set paint to red (for positive charges)
                 g2d.setPaint(new RadialGradientPaint(
                         (float) (charge.getX() * unit * scale + size / 4), (float) (charge.getY() * unit * scale + size / 4),
                         (float) size * 1.8f,
-                        new float[] {0f, 0.5f, 0.6f, 1f},
-                        new Color[] {
+                        new float[]{0f, 0.5f, 0.6f, 1f},
+                        new Color[]{
                                 new Color(250, 152, 135),
                                 new Color(255, 38, 0),
                                 new Color(229, 17, 0),
                                 new Color(84, 16, 0)}
                 ));
-            }
-            else { // charge size is negative
-                s = "-";
+            } else { // charge size is negative
+                s = '-';
                 // set paint to blue (for negative charges)
                 g2d.setPaint(new RadialGradientPaint(
                         (float) (charge.getX() * unit * scale + size / 4), (float) (charge.getY() * unit * scale + size / 4),
                         (float) size * 1.8f,
-                        new float[] {0f, 0.5f, 0.6f, 1f},
-                        new Color[] {
+                        new float[]{0f, 0.5f, 0.6f, 1f},
+                        new Color[]{
                                 new Color(156, 188, 253),
                                 new Color(0, 100, 255),
                                 new Color(0, 80, 200),
@@ -239,18 +234,42 @@ public class DrawingPanel extends JPanel {
             }
 
             // draws the charge
-            g2d.fill(new Ellipse2D.Double( charge.getX() * unit * scale - size, charge.getY() * unit * scale - size, 2 * size, 2* size));
+            g2d.fill(new Ellipse2D.Double(charge.getX() * unit * scale - size, charge.getY() * unit * scale - size, 2 * size, 2 * size));
 
-            g2d.setFont(new Font("Arial", Font.PLAIN, (int) Math.round(size / 3)));
+//            g2d.setFont(new Font("Arial", Font.PLAIN, (int) Math.round(size / 3)));
+//
+//            fm = g2d.getFontMetrics();
+//            fontWidth = fm.stringWidth(s);
+//            fontHeight = 2.5f * (fm.getHeight() - fm.getAscent());
+//            g2d.setColor(Color.black);
+//
+//            // draw the charge sign in the middle of charge
+//            g2d.drawString(s, (float) (charge.getX() * unit * scale - fontWidth / 2), (float) (charge.getY() * unit * scale + fontHeight / 2));
 
-            fm = g2d.getFontMetrics();
-            fontWidth = fm.stringWidth(s);
-            fontHeight = 2.5f * (fm.getHeight() - fm.getAscent());
-            g2d.setColor(Color.black);
+            g2d.setFont(new Font("SansSerif", Font.BOLD, 12));
+            FontMetrics metrics = g2d.getFontMetrics();
+            double textRadius = size - 10; // Slightly inside the circle
+            double circumference = 2 * Math.PI * size;
+            int repeatCount = Math.max(5, (int) (circumference / (metrics.charWidth(s) + 5))); // Minimum of 8 signs
+            double angleStep = 2 * Math.PI / repeatCount; // Angle between characters
 
-            // draw the charge sign in the middle of charge
-            g2d.drawString(s, (float) (charge.getX() * unit * scale - fontWidth / 2), (float) (charge.getY() * unit * scale + fontHeight / 2));
+            for (int i = 0; i < repeatCount; i++) {
+                // Calculate the angle for this character
+                double angle = i * angleStep;
+
+                // Character position on the circle
+                double charX = charge.getX() + textRadius * Math.cos(angle);
+                double charY = charge.getY() + textRadius * Math.sin(angle);
+
+                // Rotate the character to align with the circle
+                AffineTransform old = g2d.getTransform();
+                g2d.translate(charX, charY);
+                g2d.rotate(angle + Math.PI / 2); // Rotate to face outward
+                g2d.drawString(String.valueOf(s), -metrics.charWidth(s) / 2, metrics.getAscent() / 2);
+                g2d.setTransform(old); // Reset the transform
+            }
         }
+
         // restore old settings
         g2d.setFont(font);
         g2d.setColor(color);
