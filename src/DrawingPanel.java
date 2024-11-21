@@ -1,9 +1,6 @@
 import javax.swing.JPanel;
 import java.awt.*;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
+import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 
 public class DrawingPanel extends JPanel {
@@ -65,6 +62,7 @@ public class DrawingPanel extends JPanel {
             bgG.translate(this.getWidth(), this.getHeight()); // move coordinates to center
             bgG.scale(2, 2);
 
+            drawGradientMap(bgG);
             drawGrid(bgG); // draws the background grid
             drawPointCharge(scenes[scenario], bgG); // draws the point charges based on the selected scenario
 
@@ -77,16 +75,70 @@ public class DrawingPanel extends JPanel {
             g2d.scale(2, 2);
         }
 
+//        drawGradientMap(g2d);
+//        drawGrid(g2d); // draws the background grid
+//        drawPointCharge(scenes[scenario], g2d); // draws the point charges based on the selected scenario
+
         // Always redraw the moving probe, regardless of whether the background needs updating
         drawProbe(g2d);
+    }
+
+    private void drawGradientMap(Graphics2D g2d) {
+        double width = this.getWidth();
+        double height = this.getHeight();
+
+        Color color = g2d.getColor();
+
+        for (double px = -width / 2; px < width / 2; px++) {
+            for (double py = - height / 2; py < height / 2; py++) {
+                // convert screen coordinates to world coordinates
+                double wx = px / (unit * scale);
+                double wy = py / (unit * scale);
+
+                // calculate intensity in current point
+                Vector intensity = calcIntensity(new Vector(wx, wy), scenes[scenario]);
+                double magnitude = Math.sqrt(Math.pow(intensity.getX(), 2) + Math.pow(intensity.getY(), 2));
+
+                Color c = mapIntensityToColor(magnitude);
+
+                g2d.setColor(c);
+                g2d.fill(new Rectangle2D.Double(px, py, 1, 1));
+
+                // restore old values
+                g2d.setColor(color);
+            }
+        }
+    }
+
+    private Color mapIntensityToColor(double intensity) {
+        double minIntensity = -4E10;
+        double maxIntensity = 9E10;
+        int red, green;
+
+        double clampedIntensity = Math.min(maxIntensity, Math.max(minIntensity, intensity));
+
+        double normalized = (clampedIntensity - minIntensity) / (maxIntensity - minIntensity);
+
+        if (normalized >= 0.5) {
+            normalized = (normalized - 0.5) * 2;
+            red = 255;
+            green = (int) (255 * (1 - normalized));
+        } else {
+            normalized = normalized * 2;
+            red = (int) (255 * normalized);
+            green = 255;
+        }
+
+
+        return new Color(red, green, 0);
     }
 
     // draws the grid background (each intersection of lines represents 1/2 length unit on each axis)
     private void drawGrid(Graphics2D g2d) {
         double width = this.getWidth() * 1.2; // panel size * 1.2 so that vectors are drawn outside of visible window
         double height = this.getHeight() * 1.2;
-        final double gX = unit / 2 * scale;
-        final double gY = unit / 2 * scale;
+        final double gX = unit / 2 * scale; // distance between horizontal grid lines
+        final double gY = unit / 2 * scale; // distance between vertical grid lines
 
         Color color = g2d.getColor();
         Stroke stroke = g2d.getStroke();
@@ -236,21 +288,13 @@ public class DrawingPanel extends JPanel {
             // draws the charge
             g2d.fill(new Ellipse2D.Double(charge.getX() * unit * scale - size, charge.getY() * unit * scale - size, 2 * size, 2 * size));
 
-//            g2d.setFont(new Font("Arial", Font.PLAIN, (int) Math.round(size / 3)));
-//
-//            fm = g2d.getFontMetrics();
-//            fontWidth = fm.stringWidth(s);
-//            fontHeight = 2.5f * (fm.getHeight() - fm.getAscent());
-//            g2d.setColor(Color.black);
-//
-//            // draw the charge sign in the middle of charge
-//            g2d.drawString(s, (float) (charge.getX() * unit * scale - fontWidth / 2), (float) (charge.getY() * unit * scale + fontHeight / 2));
-
-            g2d.setFont(new Font("SansSerif", Font.BOLD, 12));
+            // draws the sign of the charge around the charge
+            g2d.setFont(new Font("SansSerif", Font.BOLD, Math.min(16, Math.max(8, (int) (14 * scale))))); // text size not smaller than 8 and not larger than 16
+            g2d.setColor(Color.BLACK);
             FontMetrics metrics = g2d.getFontMetrics();
-            double textRadius = size - 10; // Slightly inside the circle
+            double textRadius = size - Math.min(12, 8 * scale); // Slightly inside the circle, not more than 12 px smaller than charge radius
             double circumference = 2 * Math.PI * size;
-            int repeatCount = Math.max(5, (int) (circumference / (metrics.charWidth(s) + 5))); // Minimum of 8 signs
+            int repeatCount = (int) (circumference / (metrics.charWidth(s) + 15)); // how many signs to draw
             double angleStep = 2 * Math.PI / repeatCount; // Angle between characters
 
             for (int i = 0; i < repeatCount; i++) {
@@ -258,8 +302,8 @@ public class DrawingPanel extends JPanel {
                 double angle = i * angleStep;
 
                 // Character position on the circle
-                double charX = charge.getX() + textRadius * Math.cos(angle);
-                double charY = charge.getY() + textRadius * Math.sin(angle);
+                double charX = (charge.getX() * unit * scale) + textRadius * Math.cos(angle);
+                double charY = (charge.getY() * unit * scale) + textRadius * Math.sin(angle);
 
                 // Rotate the character to align with the circle
                 AffineTransform old = g2d.getTransform();
