@@ -1,23 +1,29 @@
 import javax.swing.JPanel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 
 public class DrawingPanel extends JPanel {
-
     double world_width, world_height, scale;
     int scenario;
     double unit; // amount of pixels representing 1 on x/y-axis
     double C; // size of point charge drawings (1 Coulomb)
     final double epsilon = 8.854 * Math.pow(10, -12); // constant for intensity calculation
     private final long startTime = System.currentTimeMillis();
+    private PointCharge draggedCharge = null;
+    private Point lastMousePosition = null;
 
-    final PointCharge[][] scenes = {
+
+    PointCharge[][] scenes = {
             {new PointCharge(0, 0, 1)},
             {new PointCharge(-1, 0, 1), new PointCharge(1, 0, 1)},
             {new PointCharge(-1, 0, -1), new PointCharge(1, 0, 2)},
             {new PointCharge(-1, -1, 1), new PointCharge(1, -1, 2),
-                    new PointCharge(1, 1, -3), new PointCharge(-1, 1, -4)}
+                    new PointCharge(1, 1, -3), new PointCharge(-1, 1, -4)},
+            {new PointCharge(-1, 0, 1, true, false),
+                    new PointCharge(1, 0, 1, true, true),}
     };
 
     private boolean repaintBackground = true;
@@ -32,6 +38,58 @@ public class DrawingPanel extends JPanel {
         if (scenario == 3) unit = 100;
         else unit = 200;
         C = unit / 4;
+
+        // MouseListener and MouseMotionListener for dragging
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                // Check if any point charge is clicked
+                Point p = e.getPoint();
+                for (PointCharge charge : scenes[scenario]) {
+                    if (isPointInsideCharge(p, charge)) {
+                        draggedCharge = charge;
+                        lastMousePosition = p;
+                        break;
+                    }
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                draggedCharge = null; // Stop dragging when the mouse is released
+            }
+        });
+
+        addMouseMotionListener(new MouseAdapter() {
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (draggedCharge != null) {
+                    // Calculate the change in mouse position
+                    Point p = e.getPoint();
+                    double dx = p.getX() - lastMousePosition.getX();
+                    double dy = p.getY() - lastMousePosition.getY();
+
+                    // Update the position of the dragged charge
+                    draggedCharge.setX(draggedCharge.getX() + dx / (unit * scale));
+                    draggedCharge.setY(draggedCharge.getY() - dy / (unit * scale)); // Note the negative sign for vertical movement
+
+                    lastMousePosition = p;
+                    repaintBackground = true; // Repaint the panel to reflect the new charge position
+                }
+            }
+        });
+    }
+
+    // Helper method to check if the mouse click is inside a charge's circle
+    private boolean isPointInsideCharge(Point p, PointCharge charge) {
+        double chargeX = charge.getX() * unit * scale + getWidth() / 2;
+        double chargeY = -charge.getY() * unit * scale + getHeight() / 2;
+        double radius = Math.abs(charge.getSize() * C * scale);
+
+        // Calculate the distance from the mouse click to the center of the charge
+        double distance = Math.sqrt(Math.pow(p.getX() - chargeX, 2) + Math.pow(p.getY() - chargeY, 2));
+
+        return distance <= radius;
     }
 
     @Override
@@ -53,14 +111,13 @@ public class DrawingPanel extends JPanel {
         double scale_y = this.getHeight() / world_height;
         scale = Math.min(scale_x, scale_y);
 
-        if (repaintBackground) {
-            background = new BufferedImage(this.getWidth() * 2, this.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+        if (repaintBackground || scenario == 4) {
+            background = new BufferedImage(this.getWidth(), this.getHeight(), BufferedImage.TYPE_INT_ARGB);
             Graphics2D bgG = background.createGraphics();
 
             bgG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             bgG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            bgG.translate(this.getWidth(), this.getHeight()); // move coordinates to center
-            bgG.scale(2, 2);
+            bgG.translate(this.getWidth() / 2, this.getHeight() / 2); // move coordinates to center
 
             drawGradientMap(bgG);
             drawGrid(bgG); // draws the background grid
@@ -70,9 +127,7 @@ public class DrawingPanel extends JPanel {
             repaintBackground = false;
         }
         if (background != null) {
-            g2d.scale(0.5, 0.5);
-            g2d.drawImage(background, - getWidth(), - getHeight(), this); // Draw the pre-rendered background
-            g2d.scale(2, 2);
+            g2d.drawImage(background, - getWidth() / 2, - getHeight() / 2, this); // Draw the pre-rendered background
         }
 
 //        drawGradientMap(g2d);
@@ -84,30 +139,43 @@ public class DrawingPanel extends JPanel {
     }
 
     private void drawGradientMap(Graphics2D g2d) {
+        // Get the size of the component
         double width = this.getWidth();
         double height = this.getHeight();
 
+        // Create a temporary offscreen image to avoid recalculating every pixel each frame
+        BufferedImage gradientImage = new BufferedImage((int) width, (int) height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gTemp = gradientImage.createGraphics();
+
         Color color = g2d.getColor();
 
-        for (double px = -width / 2; px < width / 2; px++) {
-            for (double py = - height / 2; py < height / 2; py++) {
-                // convert screen coordinates to world coordinates
+        // Use super-sampling: calculate every n-th pixel
+        int stepSize = 3;
+
+        for (double px = -width / 2; px < width / 2; px += stepSize) {
+            for (double py = -height / 2; py < height / 2; py += stepSize) {
+                // Convert screen coordinates to world coordinates
                 double wx = px / (unit * scale);
                 double wy = py / (unit * scale);
 
-                // calculate intensity in current point
+                // Calculate intensity at the point
                 Vector intensity = calcIntensity(new Vector(wx, wy), scenes[scenario]);
                 double magnitude = Math.sqrt(Math.pow(intensity.getX(), 2) + Math.pow(intensity.getY(), 2));
 
+                // Map intensity to color
                 Color c = mapIntensityToColor(magnitude);
 
-                g2d.setColor(c);
-                g2d.fill(new Rectangle2D.Double(px, py, 1, 1));
-
-                // restore old values
-                g2d.setColor(color);
+                // Set the color for this pixel in the offscreen image
+                gTemp.setColor(c);
+                gTemp.fillRect((int) (px + width / 2), (int) (py + height / 2), stepSize, stepSize);  // Fill a block of pixels
             }
         }
+
+        // Now draw the cached image onto the main graphics context
+        g2d.drawImage(gradientImage, (int) (-width / 2), (int) (-height / 2), null);
+
+        // Restore original color
+        g2d.setColor(color);
     }
 
     private Color mapIntensityToColor(double intensity) {
@@ -322,7 +390,7 @@ public class DrawingPanel extends JPanel {
 
     private void drawProbe(Graphics2D g2d) {
         long curTime = System.currentTimeMillis();
-        double probeSize = unit / 15 * scale;
+        double probeSize = unit / 10 * scale;
         final double radius = 1; // radius of the circle path the probe follows
         final double px = 0; // x coordinate of center of circle path the probe follows
         final double py = 0; // y coordinate of center of circle path the probe follows
@@ -370,7 +438,7 @@ public class DrawingPanel extends JPanel {
                         new Color(9, 9, 9)}
         ));
 
-        g2d.setStroke(new BasicStroke(Math.round(2 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2d.setStroke(new BasicStroke(Math.round(3 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         //draw the probe as a filled circle
         g2d.fill(new Ellipse2D.Double(probeX, probeY, probeSize, probeSize)); // draws the probe
@@ -462,5 +530,16 @@ public class DrawingPanel extends JPanel {
 
     public void setRepaintBackground(boolean repaintBackground) {
         this.repaintBackground = repaintBackground;
+    }
+
+    public PointCharge isMouseOverCharge(double mX, double mY) {
+        for (PointCharge charge : scenes[scenario]) {
+            double dX = mX - (charge.getX() * unit * scale);
+            double dY = mY - (charge.getY() * unit * scale);
+            double radius = Math.abs(charge.getSize() * C * scale);
+
+            if (Math.sqrt(Math.pow(dX, 2) + Math.pow(dY, 2)) <= radius) return new PointCharge(charge.getX() * unit * scale, charge.getY() * unit * scale, radius);
+        }
+        return null;
     }
 }

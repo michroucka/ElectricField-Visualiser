@@ -16,13 +16,13 @@ public class Main {
             okno.add(panel); //if not -> select defaut scenario 0
         }
         // if it is -> sanity check
-        else if (isInteger(args[0]) && 0 <= Integer.parseInt(args[0]) && Integer.parseInt(args[0]) <= 3){
+        else if (isInteger(args[0]) && 0 <= Integer.parseInt(args[0]) && Integer.parseInt(args[0]) <= 4){
             panel = new DrawingPanel(Integer.parseInt(args[0]));
             okno.add(panel); //prida komponentu
         }
         else {
             // if argument not INT or greater than 3 (invalid scenario) -> crash
-            throw new IllegalArgumentException("Incorrect argument! Argument of type INT in range <0, 3> expected!");
+            throw new IllegalArgumentException("Incorrect argument! Argument of type INT in range <0, 4> expected!");
         }
         okno.pack(); //udela resize okna dle komponent
 
@@ -38,7 +38,7 @@ public class Main {
             public void run() {
                 panel.repaint();
             }
-        }, 0, 1000 / 60); // window is repainted 60 times per second
+        }, 0, 1000 / 30); // window is repainted 60 times per second
 
         // Listen for window resize to trigger background repaint
         okno.addComponentListener(new java.awt.event.ComponentAdapter() {
