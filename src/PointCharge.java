@@ -1,9 +1,7 @@
 public class PointCharge {
-    private double x;
-    private double y;
-    private double size;
-    private boolean dynamic;
-    private boolean subtract;
+    private double x, y, size;
+    private final double defX, defY, defSize;
+    private boolean dynamic = false, subtract;
 
     /**
      *
@@ -14,7 +12,10 @@ public class PointCharge {
     public PointCharge(double x, double y, double size) {
         this.x = x;
         this.y = y;
+        this.defX = x;
+        this.defY = y;
         this.size = size;
+        this.defSize = size;
     }
 
     /**
@@ -27,7 +28,10 @@ public class PointCharge {
     public PointCharge(double x, double y, double size, boolean dynamic, boolean subtract) {
         this.x = x;
         this.y = y;
+        this.defX = x;
+        this.defY = y;
         this.size = size;
+        this.defSize = size;
         this.dynamic = dynamic;
         this.subtract = subtract;
     }
@@ -61,5 +65,27 @@ public class PointCharge {
 
     public void setSize(double size) {
         this.size = size;
+    }
+
+    public void upSize() {
+        if (this.size == -0.5) {
+            this.size = 0.5;
+        } else if (this.size <= 4.75) { // max size +- 5 C
+            this.size += 0.25;
+        }
+    }
+
+    public void downSize() {
+        if (this.size == 0.5) { // min size +- 0.5 C
+            this.size = -0.5;
+        } else if (this.size >= -4.75) {
+            this.size -= 0.25;
+        }
+    }
+
+    public void reset() {
+        setX(defX);
+        setY(defY);
+        setSize(defSize);
     }
 }

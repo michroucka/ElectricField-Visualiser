@@ -1,7 +1,14 @@
-import javax.swing.JPanel;
+import org.jfree.chart.ChartFactory;
+import org.jfree.chart.ChartPanel;
+import org.jfree.chart.JFreeChart;
+import org.jfree.data.xy.XYSeries;
+import org.jfree.data.xy.XYSeriesCollection;
+
+import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 
@@ -14,6 +21,10 @@ public class DrawingPanel extends JPanel {
     private final long startTime = System.currentTimeMillis();
     private PointCharge draggedCharge = null;
     private Point lastMousePosition = null;
+    private Point2D.Double secondaryProbe = null;
+    private JFreeChart chart;
+    private XYSeries series;
+    private Timer graphTimer;
 
 
     PointCharge[][] scenes = {
@@ -58,6 +69,37 @@ public class DrawingPanel extends JPanel {
             public void mouseReleased(MouseEvent e) {
                 draggedCharge = null; // Stop dragging when the mouse is released
             }
+
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                Point p = e.getPoint();
+                if (e.getClickCount() == 2) { // reset position of charge by double-clicking it
+                    for (PointCharge charge : scenes[scenario]) {
+                        if (isPointInsideCharge(p, charge)) {
+                            charge.reset();
+                            repaintBackground = true;
+                            break;
+                        }
+                    }
+                } else if (e.getClickCount() == 1) { // add second probe by single clicking
+                    boolean inCharge = false;
+                    for (PointCharge charge : scenes[scenario]) {
+                        if (isPointInsideCharge(p, charge)) {
+                            inCharge = true;
+                            break;
+                        }
+                    }
+                    if (!inCharge) {
+                        double px = p.getX() - getWidth() / 2.;
+                        double py = -p.getY() + getHeight() / 2.;
+                        if (secondaryProbe == null) {
+                            secondaryProbe = new Point2D.Double(px, py);
+                        } else secondaryProbe = null;
+                        repaintBackground = true;
+                    }
+                }
+            }
         });
 
         addMouseMotionListener(new MouseAdapter() {
@@ -71,19 +113,77 @@ public class DrawingPanel extends JPanel {
 
                     // Update the position of the dragged charge
                     draggedCharge.setX(draggedCharge.getX() + dx / (unit * scale));
-                    draggedCharge.setY(draggedCharge.getY() - dy / (unit * scale)); // Note the negative sign for vertical movement
+                    draggedCharge.setY(draggedCharge.getY() - dy / (unit * scale)); // negative sign for vertical movement
 
                     lastMousePosition = p;
                     repaintBackground = true; // Repaint the panel to reflect the new charge position
                 }
             }
         });
+
+        // mouse wheel listener for resizing charges
+        addMouseWheelListener(new MouseAdapter() {
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent e) {
+                Point p = e.getPoint();
+                for (PointCharge charge : scenes[scenario]) {
+                    if (isPointInsideCharge(p, charge)) {
+                        if (e.getWheelRotation() > 0) {
+                            charge.downSize();
+                        } else if (e.getWheelRotation() < 0) {
+                            charge.upSize();
+                        }
+                        repaintBackground = true;
+                        break;
+                    }
+                }
+                }
+        });
+    }
+
+    private void createAndShowGraph() {
+        series = new XYSeries("Intensity at Probe");
+
+        XYSeriesCollection dataset = new XYSeriesCollection(series);
+        chart = ChartFactory.createXYLineChart(
+                "Field Intensity Over Time",
+                "Time (s)",
+                "Intensity",
+                dataset
+        );
+
+        SwingUtilities.invokeLater(() -> {
+            JFrame frame = new JFrame("Intensity Graph");
+            frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            frame.setLayout(new BorderLayout());
+            frame.add(new ChartPanel(chart), BorderLayout.CENTER);
+            frame.setSize(600, 400);
+            frame.setVisible(true);
+        });
+    }
+
+    private void startGraphTimer() {
+        long graphStartTime = System.currentTimeMillis();
+
+        graphTimer = new Timer(100, e -> {
+            if (secondaryProbe == null) {
+                graphTimer.stop();
+                return;
+            }
+
+            double elapsedTime = (System.currentTimeMillis() - graphStartTime) / 1000.0; // in seconds
+            Vector intensity = calcIntensity(new Vector(secondaryProbe.getX(), secondaryProbe.getY()), scenes[scenario]);
+            double magnitude = Math.sqrt(Math.pow(intensity.getX(), 2) + Math.pow(intensity.getY(), 2));
+
+            series.add(elapsedTime, magnitude);
+        });
+        graphTimer.start();
     }
 
     // Helper method to check if the mouse click is inside a charge's circle
     private boolean isPointInsideCharge(Point p, PointCharge charge) {
-        double chargeX = charge.getX() * unit * scale + getWidth() / 2;
-        double chargeY = -charge.getY() * unit * scale + getHeight() / 2;
+        double chargeX = charge.getX() * unit * scale + getWidth() / 2.;
+        double chargeY = -charge.getY() * unit * scale + getHeight() / 2.;
         double radius = Math.abs(charge.getSize() * C * scale);
 
         // Calculate the distance from the mouse click to the center of the charge
@@ -91,6 +191,7 @@ public class DrawingPanel extends JPanel {
 
         return distance <= radius;
     }
+
 
     @Override
     public void paintComponent(Graphics g) {
@@ -123,6 +224,10 @@ public class DrawingPanel extends JPanel {
             drawGrid(bgG); // draws the background grid
             drawPointCharge(scenes[scenario], bgG); // draws the point charges based on the selected scenario
 
+            if (secondaryProbe != null) {
+                drawStaticProbe(bgG, secondaryProbe.getX() / (scale * unit), secondaryProbe.getY() / (scale * unit), false);
+            }
+
             bgG.dispose();
             repaintBackground = false;
         }
@@ -135,7 +240,7 @@ public class DrawingPanel extends JPanel {
 //        drawPointCharge(scenes[scenario], g2d); // draws the point charges based on the selected scenario
 
         // Always redraw the moving probe, regardless of whether the background needs updating
-        drawProbe(g2d);
+        drawMainProbe(g2d);
     }
 
     private void drawGradientMap(Graphics2D g2d) {
@@ -308,8 +413,6 @@ public class DrawingPanel extends JPanel {
     private void drawPointCharge(PointCharge[] charges, Graphics2D g2d) {
         double size;
         char s;
-        FontMetrics fm;
-        float fontHeight, fontWidth;
 
 
         // storing old settings for reset at end of method
@@ -388,36 +491,25 @@ public class DrawingPanel extends JPanel {
         g2d.setStroke(stroke);
     }
 
-    private void drawProbe(Graphics2D g2d) {
-        long curTime = System.currentTimeMillis();
-        double probeSize = unit / 10 * scale;
-        final double radius = 1; // radius of the circle path the probe follows
-        final double px = 0; // x coordinate of center of circle path the probe follows
-        final double py = 0; // y coordinate of center of circle path the probe follows
-        final double angularVelocity = Math.PI / 6; // velocity the probe moves around the circle path
-
-        double angle = - (curTime - startTime) * angularVelocity / 1000; // for changing position of node based on timer and angular velocity of probe
+    private void drawStaticProbe(Graphics2D g2d, double x, double y, boolean main) {
+        final double probeSize = unit / 14 * scale;
 
         // storing old settings for reset at end of method
         Stroke stroke = g2d.getStroke();
         Color color = g2d.getColor();
         Font font = g2d.getFont();
 
-        // Calculate the current position of the probe
-        double probeX = px + radius * Math.cos(angle);
-        double probeY = py + radius * Math.sin(angle);
-
         // calculate intensity vector in current location of probe and normalise it for drawing
-        Vector v = calcIntensity(new Vector(probeX, probeY), scenes[scenario]);
+        Vector v = calcIntensity(new Vector(x, y), scenes[scenario]);
         Vector nv = normalise(v);
 
         // adjust probe coordinates for drawing
-        probeX = probeX * unit * scale - probeSize / 2;
-        probeY = probeY * unit * scale - probeSize / 2;
+        x = x * unit * scale - probeSize / 2;
+        y = y * unit * scale - probeSize / 2;
 
         // calculate the vectors end coordinates (tip of the vector)
-        double tipPosX = probeX + nv.getX() * unit;
-        double tipPosY = probeY + nv.getY() * unit;
+        double tipPosX = x + nv.getX() * unit;
+        double tipPosY = y + nv.getY() * unit;
 
         // Get the screen boundaries
         double halfWidth = (double) this.getWidth() / 2;
@@ -427,31 +519,35 @@ public class DrawingPanel extends JPanel {
         tipPosX = Math.max(-halfWidth, Math.min(tipPosX, halfWidth));
         tipPosY = Math.max(-halfHeight, Math.min(tipPosY, halfHeight));
 
-        g2d.setPaint(new RadialGradientPaint(
-                (float) (probeX + probeSize * 0.75), (float) (probeY + probeSize * 0.75),
-                (float) probeSize,
-                new float[] {0f, 0.5f, 0.6f, 1f},
-                new Color[] {
-                        new Color(91, 91, 91),
-                        new Color(35, 35, 35),
-                        new Color(30, 30, 30),
-                        new Color(9, 9, 9)}
-        ));
+        if (main) {
+            g2d.setPaint(new RadialGradientPaint(
+                    (float) (x + probeSize * 0.75), (float) (y + probeSize * 0.75),
+                    (float) probeSize,
+                    new float[]{0f, 0.5f, 0.6f, 1f},
+                    new Color[]{
+                            new Color(91, 91, 91),
+                            new Color(35, 35, 35),
+                            new Color(30, 30, 30),
+                            new Color(9, 9, 9)}
+            ));
+        } else {
+            g2d.setPaint(Color.magenta);
+        }
 
         g2d.setStroke(new BasicStroke(Math.round(3 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         //draw the probe as a filled circle
-        g2d.fill(new Ellipse2D.Double(probeX, probeY, probeSize, probeSize)); // draws the probe
+        g2d.fill(new Ellipse2D.Double(x, y, probeSize, probeSize)); // draws the probe
 
         // adjust probe coordinates to center of probe
-        probeX += probeSize / 2;
-        probeY += probeSize / 2;
+        x += probeSize / 2;
+        y += probeSize / 2;
 
         // draw the intensity direction as a vector
-        g2d.draw(new Line2D.Double(probeX, probeY, tipPosX , tipPosY));
+        g2d.draw(new Line2D.Double(x, y, tipPosX , tipPosY));
 
         // draw arrow head of vector
-        drawArrowHead(probeX, probeY, tipPosX, tipPosY, g2d);
+        drawArrowHead(x, y, tipPosX, tipPosY, g2d);
 
         // write the true size as text next to probe
         g2d.setFont(new Font("Arial", Font.BOLD, (int) Math.round(scale * 14)));
@@ -467,8 +563,8 @@ public class DrawingPanel extends JPanel {
 
         // temporarily reverse the y-axis so the string is not upside down
         g2d.scale(1, -1);
-        if (probeY > tipPosY) g2d.drawString(text, (float) (probeX - fontWidth), (float) -(probeY + 10 * scale)); // if the vector is pointing upwards, draw the text below probe
-        else g2d.drawString(text, (float) (probeX - fontWidth), (float) -(probeY - 20 * scale)); // otherwise draw it above probe
+        if (y > tipPosY) g2d.drawString(text, (float) (x - fontWidth), (float) -(y + 10 * scale)); // if the vector is pointing upwards, draw the text below probe
+        else g2d.drawString(text, (float) (x - fontWidth), (float) -(y - 20 * scale)); // otherwise draw it above probe
         g2d.scale(1, -1); // revert back
 
 
@@ -476,6 +572,22 @@ public class DrawingPanel extends JPanel {
         g2d.setColor(color);
         g2d.setStroke(stroke);
         g2d.setFont(font);
+    }
+
+    private void drawMainProbe(Graphics2D g2d) {
+        long curTime = System.currentTimeMillis();
+        final double radius = 1; // radius of the circle path the probe follows
+        final double px = 0; // x coordinate of center of circle path the probe follows
+        final double py = 0; // y coordinate of center of circle path the probe follows
+        final double angularVelocity = Math.PI / 6; // velocity the probe moves around the circle path
+
+        double angle = - (curTime - startTime) * angularVelocity / 1000; // for changing position of node based on timer and angular velocity of probe
+
+        // Calculate the current position of the probe
+        double probeX = px + radius * Math.cos(angle);
+        double probeY = py + radius * Math.sin(angle);
+
+        drawStaticProbe(g2d, probeX, probeY, true);
     }
 
     private void drawArrowHead(double x1, double y1, double x2, double y2, Graphics2D g2d) {
