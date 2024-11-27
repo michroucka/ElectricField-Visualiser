@@ -1,6 +1,9 @@
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
+import org.jfree.chart.axis.NumberAxis;
+import org.jfree.chart.plot.PlotOrientation;
+import org.jfree.chart.plot.XYPlot;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 
@@ -95,7 +98,14 @@ public class DrawingPanel extends JPanel {
                         double py = -p.getY() + getHeight() / 2.;
                         if (secondaryProbe == null) {
                             secondaryProbe = new Point2D.Double(px, py);
-                        } else secondaryProbe = null;
+                            createAndShowGraph();
+                            startGraphTimer();
+                        } else {
+                            secondaryProbe = null;
+                            if (graphTimer != null) {
+                                graphTimer.stop();
+                            }
+                        }
                         repaintBackground = true;
                     }
                 }
@@ -146,11 +156,24 @@ public class DrawingPanel extends JPanel {
 
         XYSeriesCollection dataset = new XYSeriesCollection(series);
         chart = ChartFactory.createXYLineChart(
-                "Field Intensity Over Time",
+                "Electric Field Intensity Over Time",
                 "Time (s)",
-                "Intensity",
-                dataset
+                "Intensity (C)",
+                dataset,
+                PlotOrientation.VERTICAL, true, true, false
         );
+
+        // Configure the plot and axis
+        XYPlot plot = chart.getXYPlot();
+
+        // Configure the Y-axis
+        NumberAxis yAxis = (NumberAxis) plot.getRangeAxis();
+        yAxis.setAutoRange(true);               // Automatically adjust the range of the Y-axis
+        yAxis.setAutoRangeIncludesZero(false);  // Exclude zero from the range
+
+        // Set a small margin around the data range for better readability
+        yAxis.setUpperMargin(0.1);  // 10% margin above the maximum value
+        yAxis.setLowerMargin(0.1);  // 10% margin below the minimum value
 
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Intensity Graph");
@@ -159,13 +182,26 @@ public class DrawingPanel extends JPanel {
             frame.add(new ChartPanel(chart), BorderLayout.CENTER);
             frame.setSize(600, 400);
             frame.setVisible(true);
+
+            // Add a window listener to handle closing events
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent e) {
+                    // Set the secondaryProbe to null when the graph window is closed
+                    secondaryProbe = null;
+
+                    // Trigger a repaint to reflect changes in the main panel
+                    repaintBackground = true;
+                    repaint();
+                }
+            });
         });
     }
 
     private void startGraphTimer() {
         long graphStartTime = System.currentTimeMillis();
 
-        graphTimer = new Timer(100, e -> {
+        graphTimer = new Timer(500, e -> { // graph updates every 0.5 second
             if (secondaryProbe == null) {
                 graphTimer.stop();
                 return;
