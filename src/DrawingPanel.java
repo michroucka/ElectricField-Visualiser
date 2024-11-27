@@ -158,7 +158,7 @@ public class DrawingPanel extends JPanel {
         chart = ChartFactory.createXYLineChart(
                 "Electric Field Intensity Over Time",
                 "Time (s)",
-                "Intensity (C)",
+                "Intensity (GC)",
                 dataset,
                 PlotOrientation.VERTICAL, true, true, false
         );
@@ -208,8 +208,8 @@ public class DrawingPanel extends JPanel {
             }
 
             double elapsedTime = (System.currentTimeMillis() - graphStartTime) / 1000.0; // in seconds
-            Vector intensity = calcIntensity(new Vector(secondaryProbe.getX(), secondaryProbe.getY()), scenes[scenario]);
-            double magnitude = Math.sqrt(Math.pow(intensity.getX(), 2) + Math.pow(intensity.getY(), 2));
+            Vector intensity = calcIntensity(new Vector(secondaryProbe.getX() / (scale * unit), secondaryProbe.getY() / (scale * unit)), scenes[scenario]);
+            double magnitude = Math.sqrt(Math.pow(intensity.getX(), 2) + Math.pow(intensity.getY(), 2)) / Math.pow(10, 9);
 
             series.add(elapsedTime, magnitude);
         });
@@ -259,6 +259,7 @@ public class DrawingPanel extends JPanel {
             drawGradientMap(bgG);
             drawGrid(bgG); // draws the background grid
             drawPointCharge(scenes[scenario], bgG); // draws the point charges based on the selected scenario
+            drawLegend(bgG);
 
             if (secondaryProbe != null) {
                 drawStaticProbe(bgG, secondaryProbe.getX() / (scale * unit), secondaryProbe.getY() / (scale * unit), false);
@@ -320,7 +321,7 @@ public class DrawingPanel extends JPanel {
     }
 
     private Color mapIntensityToColor(double intensity) {
-        double minIntensity = -4E10;
+        double minIntensity = 0; // TODO figure out the best value
         double maxIntensity = 9E10;
         int red, green;
 
@@ -340,6 +341,47 @@ public class DrawingPanel extends JPanel {
 
 
         return new Color(red, green, 0);
+    }
+
+    private void drawLegend(Graphics2D g2d) {
+        // Position for the legend (right side of the panel)
+        double legendWidth = 10 * scale;
+        double legendHeight = 150 * scale;
+        double legendX = this.getWidth() / 2. - legendWidth - 10;
+        double legendY = this.getHeight() / 2. - legendHeight - 10;
+
+        Paint p = g2d.getPaint();
+        Color c = g2d.getColor();
+        Font f = g2d.getFont();
+
+        g2d.scale(1, -1);
+
+        float[] fractions = {0f, 0.5f, 1f};
+        Color[] colors = {Color.red, Color.yellow, Color.green};
+
+        // draw a border
+        g2d.setColor(Color.black);
+        g2d.fill(new Rectangle2D.Double(legendX - 1, legendY - 1, legendWidth + 2, legendHeight + 2));
+
+        // draw the legend
+        g2d.setPaint(new LinearGradientPaint(
+                (float) legendX, (float) legendY,
+                (float) legendX, (float) (legendY + legendHeight),
+                fractions, colors
+        ));
+        g2d.fill(new Rectangle2D.Double(legendX, legendY, legendWidth, legendHeight));
+
+        // draw the legend text labels
+        g2d.setColor(Color.black);
+        g2d.setFont(new Font("SansSerif", Font.BOLD, Math.min(16, Math.max(8, (int) (12 * scale)))));
+
+        // TODO legend text labels
+
+
+        g2d.scale(1, -1);
+        g2d.setPaint(p);
+        g2d.setFont(f);
+        g2d.setColor(c);
     }
 
     // draws the grid background (each intersection of lines represents 1/2 length unit on each axis)
@@ -539,6 +581,9 @@ public class DrawingPanel extends JPanel {
         Vector v = calcIntensity(new Vector(x, y), scenes[scenario]);
         Vector nv = normalise(v);
 
+        // calculate the size of the intensity vector
+        double magnitude = Math.sqrt(Math.pow(v.getX(), 2) + Math.pow(v.getY(), 2)) / Math.pow(10, 9);
+
         // adjust probe coordinates for drawing
         x = x * unit * scale - probeSize / 2;
         y = y * unit * scale - probeSize / 2;
@@ -589,9 +634,8 @@ public class DrawingPanel extends JPanel {
         g2d.setFont(new Font("Arial", Font.BOLD, (int) Math.round(scale * 14)));
         g2d.setColor(Color.black);
 
-        // calculate the size of the intensity vector
-        double trueSize = Math.sqrt(Math.pow(v.getX(), 2) + Math.pow(v.getY(), 2)) / Math.pow(10, 9);
-        String text = String.format("%.1f", trueSize) + " GC"; //save the number into string for drawing rounded to 1 decimal point
+
+        String text = String.format("%.1f", magnitude) + " GC"; //save the number into string for drawing rounded to 1 decimal point
 
         // get font metrics for text centering
         FontMetrics fm = g2d.getFontMetrics();
