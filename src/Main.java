@@ -10,20 +10,36 @@ public class Main {
         okno.setSize(800, 600);
         DrawingPanel panel;
 
-        // check if scenario is selected (program ran with argument)
-        if (args.length == 0){
-            panel = new DrawingPanel(0);
-            okno.add(panel); //if not -> select defaut scenario 0
+        int scenario = 0, gX = 0, gY = 0;
+        String g = "";
+
+        // check if scenario is selected (program ran with argument), if it is -> sanity check
+        if (args.length > 0 && isInteger(args[0]) && 0 <= Integer.parseInt(args[0]) && Integer.parseInt(args[0]) <= 4){
+            scenario = Integer.parseInt(args[0]);
+            if (args.length == 2 && args[1].startsWith("-g")) {
+                g = args[1].substring(2); // save the -g values
+            }
+        } else if (args.length == 1 && args[0].startsWith("-g")) {
+            g = args[0].substring(2); // save the g values
+        } else if (args.length != 0) {
+            // if argument not INT or greater than 4 (invalid scenario) and not -g parameter -> crash
+            throw new IllegalArgumentException("Incorrect argument! Argument of type INT in range <0, 4> or -g<gX>x<gY> expected!");
         }
-        // if it is -> sanity check
-        else if (isInteger(args[0]) && 0 <= Integer.parseInt(args[0]) && Integer.parseInt(args[0]) <= 4){
-            panel = new DrawingPanel(Integer.parseInt(args[0]));
-            okno.add(panel); //prida komponentu
+
+        if (!g.isEmpty()) {
+            String[] gs = g.split("x");
+            if (gs.length == 2) {
+                try {
+                    gX = Integer.parseInt(gs[0]);
+                    gY = Integer.parseInt(gs[1]);
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Invalid argument format for -g. Expected format: -g<gX>x<gY>");
+                }
+            } else throw new IllegalArgumentException("Invalid argument format for -g. Expected format: -g<gX>x<gY>");
         }
-        else {
-            // if argument not INT or greater than 3 (invalid scenario) -> crash
-            throw new IllegalArgumentException("Incorrect argument! Argument of type INT in range <0, 4> expected!");
-        }
+
+        panel = new DrawingPanel(scenario, gX, gY);
+        okno.add(panel);
         okno.pack(); //udela resize okna dle komponent
 
         okno.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
+import java.text.DecimalFormat;
 
 public class DrawingPanel extends JPanel {
     double world_width, world_height, scale;
@@ -21,6 +22,7 @@ public class DrawingPanel extends JPanel {
     double unit; // amount of pixels representing 1 on x/y-axis
     double C; // size of point charge drawings (1 Coulomb)
     final double epsilon = 8.854 * Math.pow(10, -12); // constant for intensity calculation
+    double gridX, gridY;
     private final long startTime = System.currentTimeMillis();
     private PointCharge draggedCharge = null;
     private Point lastMousePosition = null;
@@ -43,7 +45,7 @@ public class DrawingPanel extends JPanel {
     private boolean repaintBackground = true;
     private BufferedImage background;
 
-    public DrawingPanel(int scenario) {
+    public DrawingPanel(int scenario, int gX, int gY) {
         this.setPreferredSize(new Dimension(800, 600));
         world_width = 800;
         world_height = 600;
@@ -52,6 +54,14 @@ public class DrawingPanel extends JPanel {
         if (scenario == 3) unit = 100;
         else unit = 200;
         C = unit / 4;
+
+        if (gX == 0 || gY == 0) {
+            this.gridX = unit / 2;
+            this.gridY = unit / 2;
+        } else {
+            this.gridX = gX;
+            this.gridY = gY;
+        }
 
         // MouseListener and MouseMotionListener for dragging
         addMouseListener(new MouseAdapter() {
@@ -175,6 +185,9 @@ public class DrawingPanel extends JPanel {
         yAxis.setUpperMargin(0.1);  // 10% margin above the maximum value
         yAxis.setLowerMargin(0.1);  // 10% margin below the minimum value
 
+        // round the y-axis label to 2 decimal points
+        yAxis.setNumberFormatOverride(new DecimalFormat("#.##"));
+
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Intensity Graph");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -259,11 +272,12 @@ public class DrawingPanel extends JPanel {
             drawGradientMap(bgG);
             drawGrid(bgG); // draws the background grid
             drawPointCharge(scenes[scenario], bgG); // draws the point charges based on the selected scenario
-            drawLegend(bgG);
 
             if (secondaryProbe != null) {
                 drawStaticProbe(bgG, secondaryProbe.getX() / (scale * unit), secondaryProbe.getY() / (scale * unit), false);
             }
+
+            drawLegend(bgG);
 
             bgG.dispose();
             repaintBackground = false;
@@ -321,8 +335,8 @@ public class DrawingPanel extends JPanel {
     }
 
     private Color mapIntensityToColor(double intensity) {
-        double minIntensity = 0; // TODO figure out the best value
-        double maxIntensity = 9E10;
+        double minIntensity = 0;
+        double maxIntensity = 7E10; // 70 GC
         int red, green;
 
         double clampedIntensity = Math.min(maxIntensity, Math.max(minIntensity, intensity));
@@ -373,9 +387,11 @@ public class DrawingPanel extends JPanel {
 
         // draw the legend text labels
         g2d.setColor(Color.black);
-        g2d.setFont(new Font("SansSerif", Font.BOLD, Math.min(16, Math.max(8, (int) (12 * scale)))));
+        g2d.setFont(new Font("Arial", Font.BOLD, Math.min(16, Math.max(8, (int) (10 * scale)))));
+        FontMetrics fm = g2d.getFontMetrics();
 
-        // TODO legend text labels
+        g2d.drawString("0 C", (float) (legendX - fm.stringWidth("0 C") - 6), (float) (legendY + legendHeight - 2));
+        g2d.drawString("70 GC", (float) (legendX - fm.stringWidth("70 GC") - 6), (float) (legendY + fm.getHeight() - 5));
 
 
         g2d.scale(1, -1);
@@ -388,8 +404,8 @@ public class DrawingPanel extends JPanel {
     private void drawGrid(Graphics2D g2d) {
         double width = this.getWidth() * 1.2; // panel size * 1.2 so that vectors are drawn outside of visible window
         double height = this.getHeight() * 1.2;
-        final double gX = unit / 2 * scale; // distance between horizontal grid lines
-        final double gY = unit / 2 * scale; // distance between vertical grid lines
+        double gX = gridX * scale; // default distance between grid lines
+        double gY = gridY * scale;
 
         Color color = g2d.getColor();
         Stroke stroke = g2d.getStroke();
@@ -472,8 +488,8 @@ public class DrawingPanel extends JPanel {
 
 
         // calculate the vectors end coordinates (tip of the vector)
-        double x2 = x1 + nv.getX() * unit * 0.6;
-        double y2 = y1 + nv.getY() * unit * 0.6;
+        double x2 = x1 + nv.getX() * Math.min(gridX * scale, gridY * scale);
+        double y2 = y1 + nv.getY() * Math.min(gridX * scale, gridY * scale);
 
         g2d.setColor(new Color(150, 150, 150));
         g2d.setStroke(new BasicStroke(Math.round(1.5 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -671,7 +687,7 @@ public class DrawingPanel extends JPanel {
     }
 
     private void drawArrowHead(double x1, double y1, double x2, double y2, Graphics2D g2d) {
-        double arrowLength = unit / 15 * scale; // length of each side of the arrowhead
+        double arrowLength = Math.min(Math.max(Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2)) / 4, 6), 13); // length of each side of the arrowhead, min 6px max 13px
 
         // calculate the angle of the line (vector direction)
         double angle = Math.atan2(y2 - y1, x2 - x1);
