@@ -30,6 +30,7 @@ public class DrawingPanel extends JPanel {
     private JFreeChart chart;
     private XYSeries series;
     private Timer graphTimer;
+    private JFrame currentGraphFrame = null;
 
 
     PointCharge[][] scenes = {
@@ -104,8 +105,8 @@ public class DrawingPanel extends JPanel {
                         }
                     }
                     if (!inCharge) {
-                        double px = p.getX() - getWidth() / 2.;
-                        double py = -p.getY() + getHeight() / 2.;
+                        double px = (p.getX() - getWidth() / 2.) / (scale * unit);
+                        double py = (-p.getY() + getHeight() / 2.) / (scale * unit);
                         if (secondaryProbe == null) {
                             secondaryProbe = new Point2D.Double(px, py);
                             createAndShowGraph();
@@ -162,6 +163,8 @@ public class DrawingPanel extends JPanel {
     }
 
     private void createAndShowGraph() {
+        if (currentGraphFrame != null) currentGraphFrame.dispose(); // close the old graph window if a new one is created
+
         series = new XYSeries("Intensity at Probe");
 
         XYSeriesCollection dataset = new XYSeriesCollection(series);
@@ -196,6 +199,9 @@ public class DrawingPanel extends JPanel {
             frame.setSize(600, 400);
             frame.setVisible(true);
 
+            // Update the reference to the current graph frame
+            currentGraphFrame = frame;
+
             // Add a window listener to handle closing events
             frame.addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override
@@ -221,7 +227,7 @@ public class DrawingPanel extends JPanel {
             }
 
             double elapsedTime = (System.currentTimeMillis() - graphStartTime) / 1000.0; // in seconds
-            Vector intensity = calcIntensity(new Vector(secondaryProbe.getX() / (scale * unit), secondaryProbe.getY() / (scale * unit)), scenes[scenario]);
+            Vector intensity = calcIntensity(new Vector(secondaryProbe.getX(), secondaryProbe.getY()), scenes[scenario]);
             double magnitude = Math.sqrt(Math.pow(intensity.getX(), 2) + Math.pow(intensity.getY(), 2)) / Math.pow(10, 9);
 
             series.add(elapsedTime, magnitude);
@@ -274,7 +280,7 @@ public class DrawingPanel extends JPanel {
             drawPointCharge(scenes[scenario], bgG); // draws the point charges based on the selected scenario
 
             if (secondaryProbe != null) {
-                drawStaticProbe(bgG, secondaryProbe.getX() / (scale * unit), secondaryProbe.getY() / (scale * unit), false);
+                drawStaticProbe(bgG, secondaryProbe.getX(), secondaryProbe.getY(), false);
             }
 
             drawLegend(bgG);
@@ -285,10 +291,6 @@ public class DrawingPanel extends JPanel {
         if (background != null) {
             g2d.drawImage(background, - getWidth() / 2, - getHeight() / 2, this); // Draw the pre-rendered background
         }
-
-//        drawGradientMap(g2d);
-//        drawGrid(g2d); // draws the background grid
-//        drawPointCharge(scenes[scenario], g2d); // draws the point charges based on the selected scenario
 
         // Always redraw the moving probe, regardless of whether the background needs updating
         drawMainProbe(g2d);
@@ -488,8 +490,8 @@ public class DrawingPanel extends JPanel {
 
 
         // calculate the vectors end coordinates (tip of the vector)
-        double x2 = x1 + nv.getX() * Math.min(gridX * scale, gridY * scale);
-        double y2 = y1 + nv.getY() * Math.min(gridX * scale, gridY * scale);
+        double x2 = x1 + nv.getX() * Math.min(gridX, gridY);
+        double y2 = y1 + nv.getY() * Math.min(gridX, gridY);
 
         g2d.setColor(new Color(150, 150, 150));
         g2d.setStroke(new BasicStroke(Math.round(1.5 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -628,7 +630,16 @@ public class DrawingPanel extends JPanel {
                             new Color(9, 9, 9)}
             ));
         } else {
-            g2d.setPaint(Color.magenta);
+            g2d.setPaint(new RadialGradientPaint(
+                    (float) (x + probeSize * 0.75), (float) (y + probeSize * 0.75),
+                    (float) probeSize,
+                    new float[]{0f, 0.5f, 1f},
+                    new Color[]{
+                            new Color(250, 152, 135),
+                            new Color(255, 38, 0),
+                            new Color(229, 17, 0)
+                    }
+            ));
         }
 
         g2d.setStroke(new BasicStroke(Math.round(3 * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
