@@ -44,6 +44,12 @@ public class PointCharge {
         return y;
     }
 
+    /**
+     * This method returns the size of the charge. If the charge is dynamic, the size will oscillate
+     * over time using a sine wave function. The oscillation is based on the current time (in seconds).
+     *
+     * @return The current size of the charge.
+     */
     public double getSize() {
         if (dynamic) {
             double time = (System.currentTimeMillis() % 10000) / 1000.0; // time in seconds
@@ -67,6 +73,11 @@ public class PointCharge {
         this.size = size;
     }
 
+    /**
+     * This method increases the size of the charge by 0.25 units,
+     * within the range of -4.75 to 4.75, with special handling for
+     * the size limits.
+     */
     public void upSize() {
         if (this.size == -0.5) {
             this.size = 0.5;
@@ -75,6 +86,11 @@ public class PointCharge {
         }
     }
 
+    /**
+     * This method decreases the size of the charge by 0.25 units,
+     * within the range of -4.75 to 4.75, with special handling for
+     * the size limits.
+     */
     public void downSize() {
         if (this.size == 0.5) { // min size +- 0.5 C
             this.size = -0.5;
@@ -83,6 +99,9 @@ public class PointCharge {
         }
     }
 
+    /**
+     * Resets the charge to its original position and size.
+     */
     public void reset() {
         setX(defX);
         setY(defY);

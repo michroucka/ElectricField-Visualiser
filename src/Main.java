@@ -16,9 +16,11 @@ public class Main {
         // check if scenario is selected (program ran with argument), if it is -> sanity check
         if (args.length > 0 && isInteger(args[0]) && 0 <= Integer.parseInt(args[0]) && Integer.parseInt(args[0]) <= 4){
             scenario = Integer.parseInt(args[0]);
+            // check if second argument for grid distance is selected
             if (args.length == 2 && args[1].startsWith("-g")) {
                 g = args[1].substring(2); // save the -g values
             }
+            // check if argument for grid distance is selected
         } else if (args.length == 1 && args[0].startsWith("-g")) {
             g = args[0].substring(2); // save the g values
         } else if (args.length != 0) {
@@ -30,6 +32,7 @@ public class Main {
             String[] gs = g.split("x");
             if (gs.length == 2) {
                 try {
+                    // assign the grid distances
                     gX = Integer.parseInt(gs[0]);
                     gY = Integer.parseInt(gs[1]);
                 } catch (NumberFormatException e) {
@@ -40,10 +43,10 @@ public class Main {
 
         panel = new DrawingPanel(scenario, gX, gY);
         okno.add(panel);
-        okno.pack(); //udela resize okna dle komponent
+        okno.pack(); // resize the window to the component size
 
         okno.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        okno.setLocationRelativeTo(null); //vycentrovat na obrazovce
+        okno.setLocationRelativeTo(null); // center the window
         okno.setVisible(true);
 
         // timer for repainting the window
@@ -66,7 +69,11 @@ public class Main {
         });
     }
 
-    // checks if argument is integer
+
+    /**
+     * @param s string to check whether it is an integer
+     * @return true if the String is an integer, else false
+     */
     public static boolean isInteger(String s) {
         try {
             Integer.parseInt(s);
